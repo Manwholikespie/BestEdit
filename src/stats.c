@@ -42,45 +42,38 @@ static struct StatsGlobal {
 ** version so that future versions can upgrade it.
 */
 static const char zSchema[] =
-  "PRAGMA journal_mode=WAL;\n"
-  "PRAGMA synchronous=NORMAL;\n"
-  "CREATE TABLE IF NOT EXISTS daily(\n"
-  "  day TEXT PRIMARY KEY,                 -- Local date: YYYY-MM-DD\n"
-  "  nAdded INTEGER NOT NULL DEFAULT 0,    -- Words added\n"
-  "  nDeleted INTEGER NOT NULL DEFAULT 0,  -- Words removed\n"
-  "  nSecond INTEGER NOT NULL DEFAULT 0    -- Seconds the timer ran\n"
-  ") WITHOUT ROWID;\n"
-  "PRAGMA user_version=1;\n"
-;
+    "PRAGMA journal_mode=WAL;\n"
+    "PRAGMA synchronous=NORMAL;\n"
+    "CREATE TABLE IF NOT EXISTS daily(\n"
+    "  day TEXT PRIMARY KEY,                 -- Local date: YYYY-MM-DD\n"
+    "  nAdded INTEGER NOT NULL DEFAULT 0,    -- Words added\n"
+    "  nDeleted INTEGER NOT NULL DEFAULT 0,  -- Words removed\n"
+    "  nSecond INTEGER NOT NULL DEFAULT 0    -- Seconds the timer ran\n"
+    ") WITHOUT ROWID;\n"
+    "PRAGMA user_version=1;\n";
 
 /*
 ** Add to the totals for a day, creating the row for that day if it does
 ** not yet exist.
 */
-static const char zAddSql[] =
-  "INSERT INTO daily(day, nAdded, nDeleted, nSecond)"
-  " VALUES(?1, ?2, ?3, ?4)"
-  " ON CONFLICT(day) DO UPDATE SET"
-  "   nAdded = nAdded + excluded.nAdded,"
-  "   nDeleted = nDeleted + excluded.nDeleted,"
-  "   nSecond = nSecond + excluded.nSecond"
-;
+static const char zAddSql[] = "INSERT INTO daily(day, nAdded, nDeleted, nSecond)"
+                              " VALUES(?1, ?2, ?3, ?4)"
+                              " ON CONFLICT(day) DO UPDATE SET"
+                              "   nAdded = nAdded + excluded.nAdded,"
+                              "   nDeleted = nDeleted + excluded.nDeleted,"
+                              "   nSecond = nSecond + excluded.nSecond";
 
 /*
 ** Return the current time.
 */
-static time_t statsNow(void){
-  return stats.xNow ? stats.xNow() : time(0);
-}
+static time_t statsNow(void) { return stats.xNow ? stats.xNow() : time(0); }
 
 /*
 ** Register a function to be used in place of time() to find the current
 ** time.  Or pass in NULL to go back to using time().  This is a testing
 ** interface.
 */
-void beStatsSetClock(time_t (*xNow)(void)){
-  stats.xNow = xNow;
-}
+void beStatsSetClock(time_t (*xNow)(void)) { stats.xNow = xNow; }
 
 /*
 ** Compute the local calendar date that is nDay days and nMonth months
@@ -91,14 +84,14 @@ void beStatsSetClock(time_t (*xNow)(void)){
 ** arithmetic clear of the hours that are skipped or repeated when
 ** daylight saving time begins or ends.
 */
-static void statsDate(time_t t, int nDay, int nMonth, struct tm *pOut){
+static void statsDate(time_t t, int nDay, int nMonth, struct tm *pOut) {
   struct tm s;                    /* The broken-down time */
   localtime_r(&t, &s);
   s.tm_hour = 12;
   s.tm_min = 0;
   s.tm_sec = 0;
   s.tm_isdst = -1;
-  if( nMonth ){
+  if ( nMonth ) {
     s.tm_mday = 1;
     s.tm_mon -= nMonth;
   }
@@ -111,19 +104,19 @@ static void statsDate(time_t t, int nDay, int nMonth, struct tm *pOut){
 ** Open the statistics database in file zFile, creating it if necessary.
 ** Return SQLITE_OK on success or an SQLite error code on failure.
 */
-int beStatsOpen(const char *zFile){
+int beStatsOpen(const char *zFile) {
   int rc;                         /* Result code */
 
   beStatsClose();
   rc = sqlite3_open(zFile, &stats.db);
-  if( rc==SQLITE_OK ){
+  if ( rc == SQLITE_OK ) {
     sqlite3_busy_timeout(stats.db, 2000);
     rc = sqlite3_exec(stats.db, zSchema, 0, 0, 0);
   }
-  if( rc==SQLITE_OK ){
+  if ( rc == SQLITE_OK ) {
     rc = sqlite3_prepare_v2(stats.db, zAddSql, -1, &stats.pAdd, 0);
   }
-  if( rc!=SQLITE_OK ){
+  if ( rc != SQLITE_OK ) {
     beStatsClose();
   }
   return rc;
@@ -133,7 +126,7 @@ int beStatsOpen(const char *zFile){
 ** Close the statistics database.  This is a no-op if the database is
 ** not open.
 */
-void beStatsClose(void){
+void beStatsClose(void) {
   sqlite3_finalize(stats.pAdd);
   stats.pAdd = 0;
   sqlite3_close(stats.db);
@@ -143,12 +136,12 @@ void beStatsClose(void){
 /*
 ** Add nAdded, nDeleted, and nSec to the totals for the current day.
 */
-static int statsAdd(i64 nAdded, i64 nDeleted, i64 nSec){
+static int statsAdd(i64 nAdded, i64 nDeleted, i64 nSec) {
   struct tm s;                    /* Today */
   char zDay[16];                  /* Today as YYYY-MM-DD */
   int rc;                         /* Result code */
 
-  if( stats.db==0 ) return SQLITE_OK;
+  if ( stats.db == 0 ) return SQLITE_OK;
   statsDate(statsNow(), 0, 0, &s);
   strftime(zDay, sizeof(zDay), "%Y-%m-%d", &s);
   sqlite3_bind_text(stats.pAdd, 1, zDay, -1, SQLITE_TRANSIENT);
@@ -164,17 +157,17 @@ static int statsAdd(i64 nAdded, i64 nDeleted, i64 nSec){
 ** Record that nAdded words were added and nDeleted words were removed
 ** just now.  Return an SQLite result code.
 */
-int beStatsAddWords(i64 nAdded, i64 nDeleted){
-  if( nAdded<=0 && nDeleted<=0 ) return SQLITE_OK;
-  return statsAdd(nAdded>0 ? nAdded : 0, nDeleted>0 ? nDeleted : 0, 0);
+int beStatsAddWords(i64 nAdded, i64 nDeleted) {
+  if ( nAdded <= 0 && nDeleted <= 0 ) return SQLITE_OK;
+  return statsAdd(nAdded > 0 ? nAdded : 0, nDeleted > 0 ? nDeleted : 0, 0);
 }
 
 /*
 ** Record that nSec seconds were just spent writing.  Return an SQLite
 ** result code.
 */
-int beStatsAddSeconds(i64 nSec){
-  if( nSec<=0 ) return SQLITE_OK;
+int beStatsAddSeconds(i64 nSec) {
+  if ( nSec <= 0 ) return SQLITE_OK;
   return statsAdd(0, 0, nSec);
 }
 
@@ -182,45 +175,43 @@ int beStatsAddSeconds(i64 nSec){
 ** Fill in the keys and labels of the buckets of report p, which covers
 ** the period p->ePeriod ending at time tNow.
 */
-static void statsBuckets(StatsReport *p, time_t tNow){
+static void statsBuckets(StatsReport *p, time_t tNow) {
   struct tm s;                    /* Date of the current bucket */
   char zDow[8];                   /* Day of week.  Ex: "Wed" */
   char zMon[8];                   /* Month.  Ex: "Nov" */
   int i;                          /* Loop counter */
 
-  p->nBucket = p->ePeriod==BE_WEEK ? 7 : p->ePeriod==BE_MONTH ? 30 : 12;
-  for(i=0; i<p->nBucket; i++){
+  p->nBucket = p->ePeriod == BE_WEEK ? 7 : p->ePeriod == BE_MONTH ? 30 : 12;
+  for ( i = 0; i < p->nBucket; i++ ) {
     StatsBucket *pB = &p->a[i];
     int nBack = p->nBucket - 1 - i;
-    if( p->ePeriod==BE_YEAR ){
+    if ( p->ePeriod == BE_YEAR ) {
       statsDate(tNow, 0, nBack, &s);
       strftime(pB->zKey, sizeof(pB->zKey), "%Y-%m", &s);
       strftime(pB->zLabel, sizeof(pB->zLabel), "%b", &s);
       strftime(pB->zLong, sizeof(pB->zLong), "%B %Y", &s);
-    }else{
+    } else {
       statsDate(tNow, nBack, 0, &s);
       strftime(pB->zKey, sizeof(pB->zKey), "%Y-%m-%d", &s);
       strftime(zDow, sizeof(zDow), "%a", &s);
       strftime(zMon, sizeof(zMon), "%b", &s);
-      if( p->ePeriod==BE_WEEK ){
+      if ( p->ePeriod == BE_WEEK ) {
         snprintf(pB->zLabel, sizeof(pB->zLabel), "%s", zDow);
-      }else{
+      } else {
         snprintf(pB->zLabel, sizeof(pB->zLabel), "%s %d", zMon, s.tm_mday);
       }
-      snprintf(pB->zLong, sizeof(pB->zLong), "%s, %s %d",
-               zDow, zMon, s.tm_mday);
+      snprintf(pB->zLong, sizeof(pB->zLong), "%s, %s %d", zDow, zMon, s.tm_mday);
     }
   }
 
   /* Count the days covered.  For a year this is the number of days from
   ** the first day of the oldest month up to and including today. */
-  if( p->ePeriod==BE_YEAR ){
+  if ( p->ePeriod == BE_YEAR ) {
     struct tm sToday;
-    statsDate(tNow, 0, p->nBucket-1, &s);
+    statsDate(tNow, 0, p->nBucket - 1, &s);
     statsDate(tNow, 0, 0, &sToday);
-    p->nDay = 1 + (int)((difftime(mktime(&sToday), mktime(&s)) + 43200.0)
-                        / 86400.0);
-  }else{
+    p->nDay = 1 + (int)((difftime(mktime(&sToday), mktime(&s)) + 43200.0) / 86400.0);
+  } else {
     p->nDay = p->nBucket;
   }
 }
@@ -231,27 +222,27 @@ static void statsBuckets(StatsReport *p, time_t tNow){
 ** that the two can be compared.  The buckets of p must already be
 ** filled in.  Return an SQLite result code.
 */
-static int statsPrevious(StatsReport *p, time_t tNow){
+static int statsPrevious(StatsReport *p, time_t tNow) {
   static const char zSql[] =
-    "SELECT coalesce(sum(nAdded-nDeleted),0), coalesce(sum(nSecond),0)"
-    " FROM daily WHERE day>=?1 AND day<?2";
+      "SELECT coalesce(sum(nAdded-nDeleted),0), coalesce(sum(nSecond),0)"
+      " FROM daily WHERE day>=?1 AND day<?2";
   sqlite3_stmt *pStmt = 0;        /* The query */
   struct tm s;                    /* First day of the earlier period */
   char zFrom[16];                 /* The same, as text */
   int rc;                         /* Result code */
 
-  if( p->ePeriod==BE_YEAR ){
-    statsDate(tNow, 0, 2*p->nBucket-1, &s);
+  if ( p->ePeriod == BE_YEAR ) {
+    statsDate(tNow, 0, 2 * p->nBucket - 1, &s);
     strftime(zFrom, sizeof(zFrom), "%Y-%m", &s);
-  }else{
-    statsDate(tNow, 2*p->nBucket-1, 0, &s);
+  } else {
+    statsDate(tNow, 2 * p->nBucket - 1, 0, &s);
     strftime(zFrom, sizeof(zFrom), "%Y-%m-%d", &s);
   }
   rc = sqlite3_prepare_v2(stats.db, zSql, -1, &pStmt, 0);
-  if( rc!=SQLITE_OK ) return rc;
+  if ( rc != SQLITE_OK ) return rc;
   sqlite3_bind_text(pStmt, 1, zFrom, -1, SQLITE_STATIC);
   sqlite3_bind_text(pStmt, 2, p->a[0].zKey, -1, SQLITE_STATIC);
-  if( sqlite3_step(pStmt)==SQLITE_ROW ){
+  if ( sqlite3_step(pStmt) == SQLITE_ROW ) {
     p->nPrevWord = sqlite3_column_int64(pStmt, 0);
     p->nPrevSec = sqlite3_column_int64(pStmt, 1);
   }
@@ -266,11 +257,10 @@ static int statsPrevious(StatsReport *p, time_t tNow){
 ** is not open or an error occurs, so that the caller always has a
 ** well-formed report to display.  Return an SQLite result code.
 */
-int beStatsReport(int ePeriod, StatsReport *p){
-  static const char zSql[] =
-    "SELECT day, nAdded, nDeleted, nSecond FROM daily"
-    " WHERE day>=?1 AND day<=?2"
-    " ORDER BY day";
+int beStatsReport(int ePeriod, StatsReport *p) {
+  static const char zSql[] = "SELECT day, nAdded, nDeleted, nSecond FROM daily"
+                             " WHERE day>=?1 AND day<=?2"
+                             " ORDER BY day";
   sqlite3_stmt *pStmt = 0;        /* The query */
   time_t tNow = statsNow();       /* Current time */
   struct tm s;                    /* Today */
@@ -281,37 +271,37 @@ int beStatsReport(int ePeriod, StatsReport *p){
   memset(p, 0, sizeof(*p));
   p->ePeriod = ePeriod;
   statsBuckets(p, tNow);
-  if( stats.db==0 ) return SQLITE_OK;
+  if ( stats.db == 0 ) return SQLITE_OK;
 
   statsDate(tNow, 0, 0, &s);
   strftime(zToday, sizeof(zToday), "%Y-%m-%d", &s);
   rc = sqlite3_prepare_v2(stats.db, zSql, -1, &pStmt, 0);
-  if( rc!=SQLITE_OK ) return rc;
+  if ( rc != SQLITE_OK ) return rc;
   sqlite3_bind_text(pStmt, 1, p->a[0].zKey, -1, SQLITE_STATIC);
   sqlite3_bind_text(pStmt, 2, zToday, -1, SQLITE_STATIC);
-  while( sqlite3_step(pStmt)==SQLITE_ROW ){
-    const char *zDay = (const char*)sqlite3_column_text(pStmt, 0);
+  while ( sqlite3_step(pStmt) == SQLITE_ROW ) {
+    const char *zDay = (const char *)sqlite3_column_text(pStmt, 0);
     i64 nAdded = sqlite3_column_int64(pStmt, 1);
     i64 nDeleted = sqlite3_column_int64(pStmt, 2);
     i64 nSec = sqlite3_column_int64(pStmt, 3);
-    if( zDay==0 ) continue;
+    if ( zDay == 0 ) continue;
 
     /* Rows arrive in date order, as are the buckets, so the bucket for
     ** this row is never earlier than the bucket for the previous row. */
-    while( iB<p->nBucket
-        && strncmp(zDay, p->a[iB].zKey, strlen(p->a[iB].zKey))!=0 ){
+    while ( iB < p->nBucket &&
+            strncmp(zDay, p->a[iB].zKey, strlen(p->a[iB].zKey)) != 0 ) {
       iB++;
     }
-    if( iB>=p->nBucket ) break;
+    if ( iB >= p->nBucket ) break;
     p->a[iB].nWord += nAdded - nDeleted;
     p->a[iB].nSec += nSec;
     p->nAdded += nAdded;
     p->nDeleted += nDeleted;
     p->nSec += nSec;
-    if( nAdded>0 || nSec>0 ) p->nActive++;
+    if ( nAdded > 0 || nSec > 0 ) p->nActive++;
   }
   p->nWord = p->nAdded - p->nDeleted;
   rc = sqlite3_finalize(pStmt);
-  if( rc==SQLITE_OK ) rc = statsPrevious(p, tNow);
+  if ( rc == SQLITE_OK ) rc = statsPrevious(p, tNow);
   return rc;
 }

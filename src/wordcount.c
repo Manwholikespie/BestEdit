@@ -27,9 +27,29 @@
 /*
 ** Character classes.
 */
-#define WC_SEP    0     /* Separates one word from the next */
-#define WC_PUNCT  1     /* Does not separate words, nor make a word */
-#define WC_WORD   2     /* A letter, digit, or other word-forming character */
+#define WC_SEP   0     /* Separates one word from the next */
+#define WC_PUNCT 1     /* Does not separate words, nor make a word */
+#define WC_WORD  2     /* A letter, digit, or other word-forming character */
+
+static int inRange(unsigned c, unsigned first, unsigned last) {
+  return c >= first && c <= last;
+}
+
+static int asciiClass(unsigned c) {
+  if ( c == ' ' || inRange(c, 9, 13) ) return WC_SEP;
+  if ( inRange(c, '0', '9') || inRange(c | 0x20, 'a', 'z') ) return WC_WORD;
+  return WC_PUNCT;
+}
+
+static int latinClass(unsigned c) {
+  if ( c == 0x85 || c == 0xa0 || c == 0x1680 ) return WC_SEP;
+  if ( c < 0xc0 ) {
+    /* Latin-1 symbols, except for the three that are letters. */
+    return (c == 0xaa || c == 0xb5 || c == 0xba) ? WC_WORD : WC_PUNCT;
+  }
+  if ( c == 0xd7 || c == 0xf7 ) return WC_PUNCT;
+  return WC_WORD;
+}
 
 /*
 ** Return the class of UTF-16 code unit c.
@@ -39,40 +59,24 @@
 ** halves of the pair are reported as WC_WORD and no attempt is made to
 ** combine them.
 */
-static int wordClass(unsigned int c){
-  if( c<0x80 ){
-    if( c==' ' || (c>=0x09 && c<=0x0d) ) return WC_SEP;
-    if( c>='0' && c<='9' ) return WC_WORD;
-    if( (c|0x20)>='a' && (c|0x20)<='z' ) return WC_WORD;
-    return WC_PUNCT;
+static int wordClass(unsigned int c) {
+  if ( c < 0x80 ) return asciiClass(c);
+  if ( c < 0x2000 ) return latinClass(c);
+  if ( c <= 0x200b ) return WC_SEP;
+  if ( c < 0x2070 ) {
+    if ( inRange(c, 0x2014, 0x2015) || inRange(c, 0x2028, 0x2029) ) return WC_SEP;
+    return (c == 0x202f || c == 0x205f) ? WC_SEP : WC_PUNCT;
   }
-  if( c<0x2000 ){
-    if( c==0x85 || c==0xa0 || c==0x1680 ) return WC_SEP;
-    if( c<0xc0 ){
-      /* Latin-1 symbols, except for the three that are letters */
-      return (c==0xaa || c==0xb5 || c==0xba) ? WC_WORD : WC_PUNCT;
-    }
-    if( c==0xd7 || c==0xf7 ) return WC_PUNCT;
-    return WC_WORD;
-  }
-  if( c<=0x200b ) return WC_SEP;               /* Spaces of various widths */
-  if( c<0x2070 ){
-    if( c==0x2014 || c==0x2015 ) return WC_SEP;      /* Em-dash */
-    if( c==0x2028 || c==0x2029 ) return WC_SEP;      /* Line separators */
-    if( c==0x202f || c==0x205f ) return WC_SEP;      /* More spaces */
-    return WC_PUNCT;                                 /* Quotes, dashes, etc */
-  }
-  if( c==0x3000 ) return WC_SEP;               /* Ideographic space */
-  if( c>=0x3001 && c<=0x3003 ) return WC_PUNCT;
-  if( c>=0x3008 && c<=0x3020 ) return WC_PUNCT;
-  if( c==0xfeff || c==0xfffc ) return WC_PUNCT;
+  if ( c == 0x3000 ) return WC_SEP;
+  if ( inRange(c, 0x3001, 0x3003) || inRange(c, 0x3008, 0x3020) ) return WC_PUNCT;
+  if ( c == 0xfeff || c == 0xfffc ) return WC_PUNCT;
   return WC_WORD;
 }
 
 /*
 ** Initialize a word counter.
 */
-void beWordInit(WordCounter *p){
+void beWordInit(WordCounter *p) {
   p->nWord = 0;
   p->nChar = 0;
   p->bCounted = 0;
@@ -85,22 +89,22 @@ void beWordInit(WordCounter *p){
 ** half of a surrogate pair does not count.  Line breaks are not counted
 ** as characters either.
 */
-void beWordFeed(WordCounter *p, const u16 *a, int n){
+void beWordFeed(WordCounter *p, const u16 *a, int n) {
   int i;                          /* Loop counter */
-  for(i=0; i<n; i++){
+  for ( i = 0; i < n; i++ ) {
     unsigned int c = a[i];
     int eClass = wordClass(c);
-    if( eClass==WC_SEP ){
+    if ( eClass == WC_SEP ) {
       p->bCounted = 0;
-      if( (c>=0x0a && c<=0x0d) || c==0x85 || c==0x2028 || c==0x2029 ){
+      if ( (c >= 0x0a && c <= 0x0d) || c == 0x85 || c == 0x2028 || c == 0x2029 ) {
         continue;
       }
-    }else if( eClass==WC_WORD ){
-      if( !p->bCounted ){
+    } else if ( eClass == WC_WORD ) {
+      if ( !p->bCounted ) {
         p->nWord++;
         p->bCounted = 1;
       }
-      if( (c & 0xfc00)==0xdc00 ) continue;
+      if ( (c & 0xfc00) == 0xdc00 ) continue;
     }
     p->nChar++;
   }

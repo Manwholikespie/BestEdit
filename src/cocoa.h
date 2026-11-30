@@ -49,24 +49,22 @@ struct NSRange {
 ** Look up a class by name.  Convert a C string literal into a constant
 ** NSString.
 */
-#define cls(z)  ((id)objc_getClass(z))
-#define S(z)    ((id)CFSTR(z))
+#define cls(z) ((id)objc_getClass(z))
+#define S(z)   ((id)CFSTR(z))
 
 /*
 ** Message sends taking between zero and four arguments.
 */
-#define msg0(R,o,s) \
-  (((R(*)(id,SEL))objc_msgSend)((id)(o),sel_registerName(s)))
-#define msg1(R,o,s,A,a) \
-  (((R(*)(id,SEL,A))objc_msgSend)((id)(o),sel_registerName(s),(a)))
-#define msg2(R,o,s,A,a,B,b) \
-  (((R(*)(id,SEL,A,B))objc_msgSend)((id)(o),sel_registerName(s),(a),(b)))
-#define msg3(R,o,s,A,a,B,b,C,c) \
-  (((R(*)(id,SEL,A,B,C))objc_msgSend) \
-      ((id)(o),sel_registerName(s),(a),(b),(c)))
-#define msg4(R,o,s,A,a,B,b,C,c,D,d) \
-  (((R(*)(id,SEL,A,B,C,D))objc_msgSend) \
-      ((id)(o),sel_registerName(s),(a),(b),(c),(d)))
+#define msg0(R, o, s) (((R (*)(id, SEL))objc_msgSend)((id)(o), sel_registerName(s)))
+#define msg1(R, o, s, A, a)                                                              \
+  (((R (*)(id, SEL, A))objc_msgSend)((id)(o), sel_registerName(s), (a)))
+#define msg2(R, o, s, A, a, B, b)                                                        \
+  (((R (*)(id, SEL, A, B))objc_msgSend)((id)(o), sel_registerName(s), (a), (b)))
+#define msg3(R, o, s, A, a, B, b, C, c)                                                  \
+  (((R (*)(id, SEL, A, B, C))objc_msgSend)((id)(o), sel_registerName(s), (a), (b), (c)))
+#define msg4(R, o, s, A, a, B, b, C, c, D, d)                                            \
+  (((R (*)(id, SEL, A, B, C, D))objc_msgSend)((id)(o), sel_registerName(s), (a), (b),    \
+                                              (c), (d)))
 
 /*
 ** A message send that returns an NSRect.  On x86_64 a structure this
@@ -74,33 +72,33 @@ struct NSRange {
 ** entry point into the runtime.
 */
 #if defined(__x86_64__)
-# define msgRect(o,s) \
-  (((NSRect(*)(id,SEL))objc_msgSend_stret)((id)(o),sel_registerName(s)))
+#define msgRect(o, s)                                                                    \
+  (((NSRect (*)(id, SEL))objc_msgSend_stret)((id)(o), sel_registerName(s)))
 #else
-# define msgRect(o,s) msg0(NSRect,o,s)
+#define msgRect(o, s) msg0(NSRect, o, s)
 #endif
 
 /*
 ** The Objective-C type encoding of BOOL, for use in method signatures.
 */
 #if defined(__x86_64__)
-# define BE_BOOL "c"
+#define BE_BOOL "c"
 #else
-# define BE_BOOL "B"
+#define BE_BOOL "B"
 #endif
-#define BE_RECT "{CGRect={CGPoint=dd}{CGSize=dd}}"
+#define BE_RECT  "{CGRect={CGPoint=dd}{CGSize=dd}}"
 #define BE_POINT "{CGPoint=dd}"
 
 /*
 ** NSTextAlignment has different values on Intel than on Apple silicon.
 */
-#define NSTextAlignmentLeft            0
+#define NSTextAlignmentLeft 0
 #if defined(__x86_64__)
-# define NSTextAlignmentRight          1
-# define NSTextAlignmentCenter         2
+#define NSTextAlignmentRight  1
+#define NSTextAlignmentCenter 2
 #else
-# define NSTextAlignmentCenter         1
-# define NSTextAlignmentRight          2
+#define NSTextAlignmentCenter 1
+#define NSTextAlignmentRight  2
 #endif
 
 /*
@@ -112,49 +110,49 @@ struct NSRange {
 #define NSWindowStyleMaskResizable      8
 #define NSBackingStoreBuffered          2
 
-#define NSViewMinXMargin                1
-#define NSViewWidthSizable              2
-#define NSViewMaxXMargin                4
-#define NSViewMinYMargin                8
-#define NSViewHeightSizable             16
-#define NSViewMaxYMargin                32
+#define NSViewMinXMargin    1
+#define NSViewWidthSizable  2
+#define NSViewMaxXMargin    4
+#define NSViewMinYMargin    8
+#define NSViewHeightSizable 16
+#define NSViewMaxYMargin    32
 
-#define NSEventModifierFlagShift        (1UL<<17)
-#define NSEventModifierFlagControl      (1UL<<18)
-#define NSEventModifierFlagOption       (1UL<<19)
-#define NSEventModifierFlagCommand      (1UL<<20)
+#define NSEventModifierFlagShift   (1UL << 17)
+#define NSEventModifierFlagControl (1UL << 18)
+#define NSEventModifierFlagOption  (1UL << 19)
+#define NSEventModifierFlagCommand (1UL << 20)
 
-#define NSItalicFontMask                1
-#define NSBoldFontMask                  2
-#define NSSizeUpFontAction              3
-#define NSSizeDownFontAction            4
+#define NSItalicFontMask     1
+#define NSBoldFontMask       2
+#define NSSizeUpFontAction   3
+#define NSSizeDownFontAction 4
 
-#define NSTextFinderActionShowFindInterface     1
-#define NSTextFinderActionNextMatch             2
-#define NSTextFinderActionPreviousMatch         3
-#define NSTextFinderActionSetSearchString       7
-#define NSTextFinderActionShowReplaceInterface  12
+#define NSTextFinderActionShowFindInterface    1
+#define NSTextFinderActionNextMatch            2
+#define NSTextFinderActionPreviousMatch        3
+#define NSTextFinderActionSetSearchString      7
+#define NSTextFinderActionShowReplaceInterface 12
 
 #define NSTrackingMouseEnteredAndExited 0x01
 #define NSTrackingMouseMoved            0x02
 #define NSTrackingActiveAlways          0x80
 #define NSTrackingInVisibleRect         0x200
 
-#define NSWindowTitleHidden             1
-#define NSWindowToolbarStyleUnified     3
-#define NSToolbarDisplayModeIconOnly    2
+#define NSWindowTitleHidden          1
+#define NSWindowToolbarStyleUnified  3
+#define NSToolbarDisplayModeIconOnly 2
 
-#define NSBoxSeparator                  2
-#define NSImageOnly                     1
-#define NSLineBreakByTruncatingTail     4
-#define NSControlStateValueOn           1
-#define NSControlStateValueOff          0
-#define NSUTF8StringEncoding            4
-#define NSApplicationSupportDirectory   14
-#define NSUserDomainMask                1
-#define NSFileReadCorruptFileError      259
-#define NSFileWriteUnknownError         512
-#define NSBitmapImageFileTypePNG        4
+#define NSBoxSeparator                2
+#define NSImageOnly                   1
+#define NSLineBreakByTruncatingTail   4
+#define NSControlStateValueOn         1
+#define NSControlStateValueOff        0
+#define NSUTF8StringEncoding          4
+#define NSApplicationSupportDirectory 14
+#define NSUserDomainMask              1
+#define NSFileReadCorruptFileError    259
+#define NSFileWriteUnknownError       512
+#define NSBitmapImageFileTypePNG      4
 
 /*
 ** Symbols exported by AppKit and Foundation.
@@ -170,20 +168,19 @@ extern id NSFontDescriptorSystemDesignRounded;
 extern const double NSFontWeightRegular;
 extern const double NSFontWeightMedium;
 extern const double NSFontWeightSemibold;
-extern id NSSearchPathForDirectoriesInDomains(unsigned long, unsigned long,
-                                              BOOL);
+extern id NSSearchPathForDirectoriesInDomains(unsigned long, unsigned long, BOOL);
 
 /*
 ** cocoa.c
 */
-id beStr(const char*);
-id beNew(const char*);
-id beColor(const char*);
+id beStr(const char *);
+id beNew(const char *);
+id beColor(const char *);
 id beFont(double, double, int);
-id beLabel(NSRect, double, double, const char*, int);
-id beSymbol(const char*, const char*);
+id beLabel(NSRect, double, double, const char *, int);
+id beSymbol(const char *, const char *);
 id beDict(id, id, id, id);
-void beSetText(id, const char*);
+void beSetText(id, const char *);
 
 /*
 ** The application delegate.  It is the target of every custom action.

@@ -1,6 +1,7 @@
 # Build BestEdit.
 #
 #     make          Build build/BestEdit.app
+#     make check    Format and fix sources, then lint and typecheck both clients
 #     make test     Build and run the tests of the portable code
 #     make uitest   Build a test copy of the application and have it
 #                   exercise its own user interface
@@ -21,9 +22,10 @@ ICON    = $(APP)/Contents/Resources/BestEdit.icns
 
 # Source that is portable C, and source that needs macOS.
 CORE    = src/wordcount.c src/util.c src/stats.c src/rtfrepair.c
-MAC     = src/main.c src/menu.c src/doc.c src/statswin.c src/cocoa.c \
-          src/timer.c
-HDR     = src/bestedit.h src/cocoa.h
+MAC     = src/main.c src/menu.c src/doc.c src/docfile.c src/editor.c src/statswin.c \
+          src/chart.c src/chartheader.c src/cocoa.c src/timer.c
+HDR     = src/bestedit.h src/cocoa.h src/editor.h src/chart.h
+UNIT    = test/betest.c test/statstest.c
 
 all: $(APP)
 
@@ -56,9 +58,9 @@ $(APP)/Contents/Info.plist: Info.plist
 	mkdir -p $(APP)/Contents
 	cp Info.plist $(APP)/Contents/Info.plist
 
-$(BUILD)/betest: test/betest.c $(CORE) src/bestedit.h
+$(BUILD)/betest: $(UNIT) test/testcheck.h $(CORE) src/bestedit.h
 	mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) -o $(BUILD)/betest test/betest.c $(CORE) -lsqlite3
+	$(CC) $(CFLAGS) -o $(BUILD)/betest $(UNIT) $(CORE) -lsqlite3
 
 test: $(BUILD)/betest
 	$(BUILD)/betest $(BUILD)/test.db
@@ -68,9 +70,10 @@ test: $(BUILD)/betest
 # preferences of the real one.
 TESTAPP = $(BUILD)/uitest/BestEdit.app
 TESTEXE = $(TESTAPP)/Contents/MacOS/BestEdit
-TESTSRC = test/uitest.c test/rtftest.c
+TESTSRC = test/uitest.c test/uieditor.c test/rtftest.c test/rtfcompare.c test/rtfparagraph.c
+TESTHDR = test/uieditor.h test/rtfcompare.h
 
-$(TESTEXE): $(CORE) $(MAC) $(HDR) $(TESTSRC) Info.plist $(BUILD)/BestEdit.icns
+$(TESTEXE): $(CORE) $(MAC) $(HDR) $(TESTSRC) $(TESTHDR) Info.plist $(BUILD)/BestEdit.icns
 	rm -rf $(BUILD)/uitest
 	mkdir -p $(TESTAPP)/Contents/MacOS $(TESTAPP)/Contents/Resources
 	cp $(BUILD)/BestEdit.icns $(TESTAPP)/Contents/Resources/BestEdit.icns
@@ -107,7 +110,7 @@ rtftest: $(TESTEXE) $(RTFLIST)
 	BESTEDIT_RTFDUMP=$(abspath $(BUILD))/rtftest/text \
 	    $(TESTEXE) -ApplePersistenceIgnoreState YES \
 	    > $(BUILD)/rtftest/result.tsv
-	python3 -I test/rtfreport.py $(BUILD)/rtftest/result.tsv \
+	python3 -BEs test/rtfreport.py $(BUILD)/rtftest/result.tsv \
 	    $(BUILD)/rtftest/text
 
 run: $(APP)
@@ -120,4 +123,44 @@ install: $(APP)
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all test uitest rtftest run install clean
+# Keep the write passes and the read-only checks ordered, even with make -j.
+check:
+	$(MAKE) format
+	$(MAKE) lint
+	$(MAKE) typecheck
+
+C_SOURCES = $(wildcard src/*.c test/*.c tools/*.c)
+C_FILES = find src test tools \( -name '*.c' -o -name '*.h' \)
+RUFF = uvx --from ruff==0.17.1 ruff
+
+# Finish lint rewrites before formatting the resulting code.
+format:
+	swiftlint lint --fix --quiet --no-cache
+	$(RUFF) check --fix-only test tools
+	$(C_FILES) -exec clang-format -i {} +
+	xcrun swift-format format --recursive --in-place ios
+	$(RUFF) format test tools
+
+lint:
+	$(C_FILES) -exec clang-format --dry-run --Werror {} +
+	$(RUFF) format --check test tools
+	$(RUFF) check test tools
+	swiftlint lint --strict --quiet --no-cache
+	xcrun swift-format lint --strict --recursive ios
+	uvx --from lizard==1.26.1 lizard -l cpp -l python -C 15 -T nloc=60 -w src test tools
+	find src test tools ios \( -name '*.c' -o -name '*.h' -o -name '*.py' -o -name '*.swift' \) \
+	    -exec awk 'FNR == 401 {print FILENAME ":401: warning: file exceeds 400 lines"} \
+	               FNR == 1001 {print FILENAME ":1001: error: file exceeds 1000 lines"; failed=1} \
+	               END {exit failed}' {} +
+	xcrun clang --analyze -Xanalyzer -analyzer-werror -Xanalyzer -analyzer-output=text \
+	    $(CFLAGS) -DBE_TEST $(C_SOURCES)
+
+typecheck:
+	$(CC) $(CFLAGS) -Werror -fsyntax-only $(CORE) $(MAC)
+	$(CC) $(CFLAGS) -Werror -DBE_TEST -fsyntax-only $(C_SOURCES)
+	uvx --from ty==0.0.114 ty check test tools
+	xcodebuild -quiet -project ios/BestEdit.xcodeproj -scheme BestEdit \
+	    -destination 'generic/platform=iOS Simulator' -derivedDataPath "$(BUILD)/check/ios" \
+	    CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES GCC_TREAT_WARNINGS_AS_ERRORS=YES build-for-testing
+
+.PHONY: all check format lint typecheck test uitest rtftest run install clean

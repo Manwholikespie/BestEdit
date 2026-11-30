@@ -52,11 +52,11 @@ static struct TimerGlobal {
 ** have gone by, then the computer was asleep or the clock was changed.
 ** Such an interval is not time spent writing and is discarded.
 */
-static void timerAccount(void){
+static void timerAccount(void) {
   CFAbsoluteTime tNow = CFAbsoluteTimeGetCurrent();
   double rElapsed = tNow - timer.tLast;
   timer.tLast = tNow;
-  if( rElapsed<0.0 || rElapsed>5.0 ) return;
+  if ( rElapsed < 0.0 || rElapsed > 5.0 ) return;
   timer.rSession += rElapsed;
   timer.rPending += rElapsed;
 }
@@ -66,12 +66,12 @@ static void timerAccount(void){
 ** true, round the remaining fraction of a second to the nearest second
 ** and move that as well.
 */
-static void timerFlush(int bAll){
+static void timerFlush(int bAll) {
   i64 nSec = (i64)(timer.rPending + (bAll ? 0.5 : 0.0));
-  if( nSec>0 ){
+  if ( nSec > 0 ) {
     beStatsAddSeconds(nSec);
     timer.rPending -= (double)nSec;
-    if( timer.rPending<0.0 || bAll ) timer.rPending = 0.0;
+    if ( timer.rPending < 0.0 || bAll ) timer.rPending = 0.0;
     beUiStatsChanged();
   }
 }
@@ -79,12 +79,12 @@ static void timerFlush(int bAll){
 /*
 ** Stop the timer from running.
 */
-static void timerPause(void){
-  if( !timer.bRunning ) return;
+static void timerPause(void) {
+  if ( !timer.bRunning ) return;
   timerAccount();
   timerFlush(0);
   timer.bRunning = 0;
-  if( timer.pTick ){
+  if ( timer.pTick ) {
     CFRunLoopTimerInvalidate(timer.pTick);
     CFRelease(timer.pTick);
     timer.pTick = 0;
@@ -95,14 +95,14 @@ static void timerPause(void){
 /*
 ** This routine is called once per second while the timer runs.
 */
-static void timerTick(CFRunLoopTimerRef NotUsed, void *NotUsed2){
+static void timerTick(CFRunLoopTimerRef NotUsed, void *NotUsed2) {
   UNUSED_PARAMETER(NotUsed);
   UNUSED_PARAMETER(NotUsed2);
   timerAccount();
-  if( timer.rPending>=TIMER_FLUSH_SECONDS ) timerFlush(0);
-  if( timer.bAuto && timer.tLast-timer.tActive>BE_IDLE_SECONDS ){
+  if ( timer.rPending >= TIMER_FLUSH_SECONDS ) timerFlush(0);
+  if ( timer.bAuto && timer.tLast - timer.tActive > BE_IDLE_SECONDS ) {
     timerPause();
-  }else{
+  } else {
     beUiTimerChanged();
   }
 }
@@ -110,16 +110,14 @@ static void timerTick(CFRunLoopTimerRef NotUsed, void *NotUsed2){
 /*
 ** Start the timer running.
 */
-static void timerStart(void){
-  if( timer.bRunning ) return;
+static void timerStart(void) {
+  if ( timer.bRunning ) return;
   timer.bRunning = 1;
   timer.tLast = timer.tActive = CFAbsoluteTimeGetCurrent();
-  timer.pTick = CFRunLoopTimerCreate(0, timer.tLast+1.0, 1.0, 0, 0,
-                                     timerTick, 0);
-  if( timer.pTick ){
+  timer.pTick = CFRunLoopTimerCreate(0, timer.tLast + 1.0, 1.0, 0, 0, timerTick, 0);
+  if ( timer.pTick ) {
     CFRunLoopTimerSetTolerance(timer.pTick, 0.1);
-    CFRunLoopAddTimer(CFRunLoopGetMain(), timer.pTick,
-                      kCFRunLoopCommonModes);
+    CFRunLoopAddTimer(CFRunLoopGetMain(), timer.pTick, kCFRunLoopCommonModes);
   }
   beUiTimerChanged();
 }
@@ -127,13 +125,12 @@ static void timerStart(void){
 /*
 ** Initialize the timer.  This must be called once at startup.
 */
-void beTimerInit(void){
+void beTimerInit(void) {
   CFPropertyListRef pVal;         /* The saved automatic-mode setting */
   timer.bAuto = 1;
-  pVal = CFPreferencesCopyAppValue(TIMER_AUTO_KEY,
-                                   kCFPreferencesCurrentApplication);
-  if( pVal ){
-    if( CFGetTypeID(pVal)==CFBooleanGetTypeID() ){
+  pVal = CFPreferencesCopyAppValue(TIMER_AUTO_KEY, kCFPreferencesCurrentApplication);
+  if ( pVal ) {
+    if ( CFGetTypeID(pVal) == CFBooleanGetTypeID() ) {
       timer.bAuto = CFBooleanGetValue((CFBooleanRef)pVal);
     }
     CFRelease(pVal);
@@ -145,7 +142,7 @@ void beTimerInit(void){
 ** Stop the timer and make sure all elapsed time has been recorded.
 ** This is called as the application exits.
 */
-void beTimerShutdown(void){
+void beTimerShutdown(void) {
   timerPause();
   timerFlush(1);
 }
@@ -153,10 +150,10 @@ void beTimerShutdown(void){
 /*
 ** Start the timer if it is paused, or pause it if it is running.
 */
-void beTimerToggle(void){
-  if( timer.bRunning ){
+void beTimerToggle(void) {
+  if ( timer.bRunning ) {
     timerPause();
-  }else{
+  } else {
     timerStart();
   }
 }
@@ -165,8 +162,8 @@ void beTimerToggle(void){
 ** Set the session total back to zero.  Time already recorded in the
 ** statistics database is unaffected.
 */
-void beTimerReset(void){
-  if( timer.bRunning ) timerAccount();
+void beTimerReset(void) {
+  if ( timer.bRunning ) timerAccount();
   timer.rSession = 0.0;
   beUiTimerChanged();
 }
@@ -175,19 +172,18 @@ void beTimerReset(void){
 ** The editor calls this routine each time the user changes the text of
 ** a document.
 */
-void beTimerActivity(void){
+void beTimerActivity(void) {
   timer.tActive = CFAbsoluteTimeGetCurrent();
-  if( timer.bAuto && !timer.bRunning ) timerStart();
+  if ( timer.bAuto && !timer.bRunning ) timerStart();
 }
 
 /*
 ** Turn automatic mode on or off and remember the setting.
 */
-void beTimerSetAuto(int bAuto){
-  timer.bAuto = bAuto!=0;
+void beTimerSetAuto(int bAuto) {
+  timer.bAuto = bAuto != 0;
   timer.tActive = CFAbsoluteTimeGetCurrent();
-  CFPreferencesSetAppValue(TIMER_AUTO_KEY,
-                           bAuto ? kCFBooleanTrue : kCFBooleanFalse,
+  CFPreferencesSetAppValue(TIMER_AUTO_KEY, bAuto ? kCFBooleanTrue : kCFBooleanFalse,
                            kCFPreferencesCurrentApplication);
   CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
   beUiTimerChanged();
@@ -196,20 +192,14 @@ void beTimerSetAuto(int bAuto){
 /*
 ** Return true if automatic mode is enabled.
 */
-int beTimerIsAuto(void){
-  return timer.bAuto;
-}
+int beTimerIsAuto(void) { return timer.bAuto; }
 
 /*
 ** Return true if the timer is running.
 */
-int beTimerIsRunning(void){
-  return timer.bRunning;
-}
+int beTimerIsRunning(void) { return timer.bRunning; }
 
 /*
 ** Return the number of whole seconds accumulated this session.
 */
-i64 beTimerSession(void){
-  return (i64)timer.rSession;
-}
+i64 beTimerSession(void) { return (i64)timer.rSession; }

@@ -24,7 +24,7 @@ id beDelegate = 0;
 ** The timer calls this routine each second while it runs, and whenever
 ** it starts or stops.
 */
-void beUiTimerChanged(void){
+void beUiTimerChanged(void) {
   beDocTimerChanged();
   beMenuTimerChanged();
 }
@@ -33,32 +33,30 @@ void beUiTimerChanged(void){
 ** The timer calls this routine after adding time to the statistics
 ** database.
 */
-void beUiStatsChanged(void){
-  beStatsWinRefresh();
-}
+void beUiStatsChanged(void) { beStatsWinRefresh(); }
 
 /*
 ** Action methods of the application delegate.
 */
-static void appToggleTimer(id self, SEL NotUsed, id pSender){
+static void appToggleTimer(id self, SEL NotUsed, id pSender) {
   UNUSED_PARAMETER(self);
   UNUSED_PARAMETER(NotUsed);
   UNUSED_PARAMETER(pSender);
   beTimerToggle();
 }
-static void appResetTimer(id self, SEL NotUsed, id pSender){
+static void appResetTimer(id self, SEL NotUsed, id pSender) {
   UNUSED_PARAMETER(self);
   UNUSED_PARAMETER(NotUsed);
   UNUSED_PARAMETER(pSender);
   beTimerReset();
 }
-static void appToggleAuto(id self, SEL NotUsed, id pSender){
+static void appToggleAuto(id self, SEL NotUsed, id pSender) {
   UNUSED_PARAMETER(self);
   UNUSED_PARAMETER(NotUsed);
   UNUSED_PARAMETER(pSender);
   beTimerSetAuto(!beTimerIsAuto());
 }
-static void appShowStats(id self, SEL NotUsed, id pSender){
+static void appShowStats(id self, SEL NotUsed, id pSender) {
   UNUSED_PARAMETER(self);
   UNUSED_PARAMETER(NotUsed);
   UNUSED_PARAMETER(pSender);
@@ -69,7 +67,7 @@ static void appShowStats(id self, SEL NotUsed, id pSender){
 ** The application is about to exit.  Record any time that the timer has
 ** not yet written to the database.
 */
-static void appWillTerminate(id self, SEL NotUsed, id pNote){
+static void appWillTerminate(id self, SEL NotUsed, id pNote) {
   UNUSED_PARAMETER(self);
   UNUSED_PARAMETER(NotUsed);
   UNUSED_PARAMETER(pNote);
@@ -80,7 +78,7 @@ static void appWillTerminate(id self, SEL NotUsed, id pNote){
 /*
 ** Tell Cocoa that saved window state may be decoded securely.
 */
-static BOOL appSecureState(id self, SEL NotUsed, id pApp){
+static BOOL appSecureState(id self, SEL NotUsed, id pApp) {
   UNUSED_PARAMETER(self);
   UNUSED_PARAMETER(NotUsed);
   UNUSED_PARAMETER(pApp);
@@ -90,22 +88,17 @@ static BOOL appSecureState(id self, SEL NotUsed, id pApp){
 /*
 ** Create the BeAppDelegate class and the one instance of it.
 */
-static void mainCreateDelegate(void){
+static void mainCreateDelegate(void) {
   Class pClass;                   /* The new class */
-  pClass = objc_allocateClassPair(objc_getClass("NSObject"),
-                                  "BeAppDelegate", 0);
-  class_addMethod(pClass, sel_registerName("toggleTimer:"),
-                  (IMP)appToggleTimer, "v@:@");
-  class_addMethod(pClass, sel_registerName("resetTimer:"),
-                  (IMP)appResetTimer, "v@:@");
-  class_addMethod(pClass, sel_registerName("toggleAutoTimer:"),
-                  (IMP)appToggleAuto, "v@:@");
-  class_addMethod(pClass, sel_registerName("showStats:"),
-                  (IMP)appShowStats, "v@:@");
+  pClass = objc_allocateClassPair(objc_getClass("NSObject"), "BeAppDelegate", 0);
+  class_addMethod(pClass, sel_registerName("toggleTimer:"), (IMP)appToggleTimer, "v@:@");
+  class_addMethod(pClass, sel_registerName("resetTimer:"), (IMP)appResetTimer, "v@:@");
+  class_addMethod(pClass, sel_registerName("toggleAutoTimer:"), (IMP)appToggleAuto,
+                  "v@:@");
+  class_addMethod(pClass, sel_registerName("showStats:"), (IMP)appShowStats, "v@:@");
   class_addMethod(pClass, sel_registerName("applicationWillTerminate:"),
                   (IMP)appWillTerminate, "v@:@");
-  class_addMethod(pClass,
-                  sel_registerName("applicationSupportsSecureRestorableState:"),
+  class_addMethod(pClass, sel_registerName("applicationSupportsSecureRestorableState:"),
                   (IMP)appSecureState, BE_BOOL "@:@");
   objc_registerClassPair(pClass);
   beDelegate = msg0(id, msg0(id, (id)pClass, "alloc"), "init");
@@ -122,21 +115,21 @@ static void mainCreateDelegate(void){
 ** to use instead.  If the database cannot be opened, BestEdit still
 ** runs but statistics are not recorded.
 */
-static void mainOpenStats(void){
+static void mainOpenStats(void) {
   const char *zEnv = getenv("BESTEDIT_DB");
   char zFile[1100];               /* Name of the database file */
   int rc;                         /* Result code from SQLite */
 
-  if( zEnv && zEnv[0] ){
+  if ( zEnv && zEnv[0] ) {
     snprintf(zFile, sizeof(zFile), "%s", zEnv);
-  }else{
+  } else {
     char zDir[1024];              /* Directory holding the database */
     const char *zBase = 0;        /* The Application Support directory */
-    id aPath = NSSearchPathForDirectoriesInDomains(
-                   NSApplicationSupportDirectory, NSUserDomainMask, YES);
+    id aPath = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,
+                                                   NSUserDomainMask, YES);
     id pFirst = msg0(id, aPath, "firstObject");
-    if( pFirst ) zBase = msg0(const char*, pFirst, "fileSystemRepresentation");
-    if( zBase==0 ){
+    if ( pFirst ) zBase = msg0(const char *, pFirst, "fileSystemRepresentation");
+    if ( zBase == 0 ) {
       fprintf(stderr, "BestEdit: cannot locate Application Support\n");
       return;
     }
@@ -146,13 +139,15 @@ static void mainOpenStats(void){
     snprintf(zFile, sizeof(zFile), "%s/stats.db", zDir);
   }
   rc = beStatsOpen(zFile);
-  if( rc ){
-    fprintf(stderr, "BestEdit: cannot open statistics database \"%s\""
-                    " (SQLite error %d)\n", zFile, rc);
+  if ( rc ) {
+    fprintf(stderr,
+            "BestEdit: cannot open statistics database \"%s\""
+            " (SQLite error %d)\n",
+            zFile, rc);
   }
 }
 
-int main(int argc, char **argv){
+int main(int argc, char **argv) {
   id pPool;                       /* Autorelease pool used during startup */
   id pApp;                        /* The NSApplication object */
 
