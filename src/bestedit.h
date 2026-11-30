@@ -42,14 +42,14 @@ typedef unsigned char u8;          /* 1-byte unsigned integer */
 /*
 ** The number of elements in a fixed-size array.
 */
-#define ArraySize(X) ((int)(sizeof(X)/sizeof(X[0])))
+#define ArraySize(X) ((int)(sizeof(X) / sizeof(X[0])))
 
 /*
 ** The time periods that a statistics report can cover.
 */
-#define BE_WEEK    0               /* The past 7 days, one bucket per day */
-#define BE_MONTH   1               /* The past 30 days, one bucket per day */
-#define BE_YEAR    2               /* The past 12 months, one per month */
+#define BE_WEEK  0               /* The past 7 days, one bucket per day */
+#define BE_MONTH 1               /* The past 30 days, one bucket per day */
+#define BE_YEAR  2               /* The past 12 months, one per month */
 
 /*
 ** Maximum number of buckets in any statistics report.
@@ -110,34 +110,35 @@ struct StatsReport {
 /*
 ** wordcount.c
 */
-void beWordInit(WordCounter*);
-void beWordFeed(WordCounter*, const u16*, int);
+void beWordInit(WordCounter *);
+void beWordFeed(WordCounter *, const u16 *, int);
 
 /*
 ** util.c
 */
-char *beFmtInt(i64, char*);
-char *beFmtClock(i64, char*);
-char *beFmtDuration(i64, char*);
+char *beFmtInt(i64, char *);
+char *beFmtClock(i64, char *);
+char *beFmtDuration(i64, char *);
 
 /*
 ** rtfrepair.c
 */
-char *beRtfRepair(const char*, i64, i64*);
+char *beRtfRepair(const char *, i64, i64 *);
 
 /*
 ** stats.c
 */
-int beStatsOpen(const char*);
+int beStatsOpen(const char *);
 void beStatsClose(void);
 int beStatsAddWords(i64, i64);
 int beStatsAddSeconds(i64);
-int beStatsReport(int, StatsReport*);
-void beStatsSetClock(time_t(*)(void));
+int beStatsReport(int, StatsReport *);
+void beStatsSetClock(time_t (*)(void));
 
 /*
 ** timer.c
 */
+void beTimerSetElapsedObserver(void (*)(double));
 void beTimerInit(void);
 void beTimerShutdown(void);
 void beTimerToggle(void);
@@ -180,11 +181,11 @@ void beStatsWinSetPeriod(int);
 */
 #ifdef BE_TEST
 void beUiTestStart(void);
-void *beTestDocText(void*);
-void *beTestDocCount(void*);
-void *beTestDocLoaded(void*);
-void *beTestDocAttr(void*);
-i64 beTestDocWords(void*, i64*);
+void *beTestDocText(void *);
+void *beTestDocCount(void *);
+void *beTestDocLoaded(void *);
+void *beTestDocAttr(void *);
+i64 beTestDocWords(void *, i64 *);
 void beRtfTest(void);
 void *beTestStatsWindow(void);
 void beTestStatsHover(int, int);

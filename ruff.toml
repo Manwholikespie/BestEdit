@@ -1,0 +1,6 @@
+target-version = "py39"
+line-length = 100
+cache-dir = "build/ruff-cache"
+
+[lint]
+extend-select = ["B", "I"]

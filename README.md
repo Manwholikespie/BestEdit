@@ -22,3 +22,8 @@ Writing > Start and Pause Automatically turns that off.
 
 Statistics are in `~/Library/Application Support/BestEdit/stats.db`, set
 `BESTEDIT_DB` to use another file.
+
+## iPhone and iPad
+
+Open [ios/BestEdit.xcodeproj](ios/BestEdit.xcodeproj) in Xcode, select the
+BestEdit scheme, and run on an iPhone or iPad with iOS/iPadOS 26 or later.

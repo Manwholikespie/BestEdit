@@ -42,21 +42,21 @@
 ** and encodings of values beyond the end of Unicode are not
 ** well-formed.
 */
-static int rtfUtf8(const unsigned char *z, i64 n, unsigned int *pChar){
+static int rtfUtf8(const unsigned char *z, i64 n, unsigned int *pChar) {
   unsigned int c = z[0];
   int nByte;                      /* Length of the encoding */
   int i;                          /* Loop counter */
 
-  if( c<0xc2 || c>0xf4 ) return 0;
-  nByte = c<0xe0 ? 2 : c<0xf0 ? 3 : 4;
-  if( n<nByte ) return 0;
-  c &= 0xff >> (nByte+1);
-  for(i=1; i<nByte; i++){
-    if( (z[i] & 0xc0)!=0x80 ) return 0;
-    c = (c<<6) | (z[i] & 0x3f);
+  if ( c < 0xc2 || c > 0xf4 ) return 0;
+  nByte = c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4;
+  if ( n < nByte ) return 0;
+  c &= 0xff >> (nByte + 1);
+  for ( i = 1; i < nByte; i++ ) {
+    if ( (z[i] & 0xc0) != 0x80 ) return 0;
+    c = (c << 6) | (z[i] & 0x3f);
   }
-  if( nByte==3 && (c<0x800 || (c>=0xd800 && c<=0xdfff)) ) return 0;
-  if( nByte==4 && (c<0x10000 || c>0x10ffff) ) return 0;
+  if ( nByte == 3 && (c < 0x800 || (c >= 0xd800 && c <= 0xdfff)) ) return 0;
+  if ( nByte == 4 && (c < 0x10000 || c > 0x10ffff) ) return 0;
   *pChar = c;
   return nByte;
 }
@@ -70,10 +70,80 @@ static int rtfUtf8(const unsigned char *z, i64 n, unsigned int *pChar){
 ** \u discards the nSkip characters that follow it; they are there for
 ** the benefit of readers that do not.
 */
-static int rtfEscape(char *z, unsigned int c, int nSkip){
-  int n = sprintf(z, "\\u%d ", c>=0x8000 ? (int)c - 0x10000 : (int)c);
-  while( nSkip-- > 0 ) z[n++] = '?';
+static int rtfEscape(char *z, unsigned int c, int nSkip) {
+  int n = sprintf(z, "\\u%d ", c >= 0x8000 ? (int)c - 0x10000 : (int)c);
+  while ( nSkip-- > 0 )
+    z[n++] = '?';
   return n;
+}
+
+static i64 repairableBytes(const unsigned char *z, i64 n) {
+  i64 nHigh = 0, i;
+  unsigned int c;
+  for ( i = 0; i < n; i++ ) {
+    int nByte;
+    if ( z[i] < 0x80 ) continue;
+    nByte = rtfUtf8(&z[i], n - i, &c);
+    if ( nByte == 0 ) return 0;
+    nHigh += nByte;
+    i += nByte - 1;
+  }
+  if ( nHigh == 0 ) return 0;
+  for ( i = 0; i + 4 < n; i++ ) {
+    if ( z[i] == '\\' && memcmp(&z[i], "\\bin", 4) == 0 &&
+         (z[i + 4] < 'a' || z[i + 4] > 'z') ) {
+      return 0;
+    }
+  }
+
+  return nHigh;
+}
+
+static int asciiLetter(unsigned char c) {
+  return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+
+/* Parse a bounded numeric parameter. Only skip counts from 0 to 4 are supported. */
+static int skipCount(const unsigned char *z, i64 n) {
+  int negative = *z == '-';
+  int value = 0;
+  for ( i64 i = negative; i < n; i++ ) {
+    value = value * 10 + z[i] - '0';
+    if ( value > 4 ) return -1;
+  }
+  return negative ? -value : value;
+}
+
+static i64 parameterEnd(const unsigned char *z, i64 n, i64 start) {
+  i64 end = start;
+  if ( end < n && z[end] == '-' ) end++;
+  while ( end < n && z[end] >= '0' && z[end] <= '9' )
+    end++;
+  return end;
+}
+
+/* Length of one control word or symbol, or zero for an unsupported skip count. */
+static i64 controlLength(const unsigned char *z, i64 n, int *skip) {
+  if ( !asciiLetter(z[1]) ) {
+    return z[1] == '\'' && n > 2 ? (n < 4 ? n : 4) : 2;
+  }
+  i64 i = 2;
+  while ( i < n && asciiLetter(z[i]) )
+    i++;
+  i64 param = i;
+  i = parameterEnd(z, n, param);
+  if ( param == 3 && memcmp(z, "\\uc", 3) == 0 && i > param ) {
+    *skip = skipCount(z + param, i - param);
+    if ( *skip < 0 ) return 0;
+  }
+  return i + (i < n && z[i] == ' ');
+}
+
+static int escapeCharacter(char *out, unsigned int c, int skip) {
+  if ( c < 0x10000 ) return rtfEscape(out, c, skip);
+  c -= 0x10000;
+  int first = rtfEscape(out, 0xd800 + (c >> 10), skip);
+  return first + rtfEscape(out + first, 0xdc00 + (c & 0x3ff), skip);
 }
 
 /*
@@ -94,90 +164,47 @@ static int rtfEscape(char *z, unsigned int c, int nSkip){
 ** of the document, and the control words in it, in order to know how
 ** many placeholders to write.
 */
-char *beRtfRepair(const char *zIn, i64 n, i64 *pnOut){
-  const unsigned char *z = (const unsigned char*)zIn;
+char *beRtfRepair(const char *zIn, i64 n, i64 *pnOut) {
+  const unsigned char *z = (const unsigned char *)zIn;
   char *zOut;                     /* The result */
-  i64 nHigh = 0;                  /* Number of bytes above 127 */
+  i64 nHigh = repairableBytes(z, n);
   i64 i;                          /* Index into z[] */
   i64 j = 0;                      /* Index into zOut[] */
   int aSkip[RTF_MX_DEPTH];        /* Value of \uc in each open group */
   int iDepth = 0;                 /* Number of open groups */
   unsigned int c;                 /* A character */
 
-  /* Pass 1: Decide whether the input qualifies. */
-  for(i=0; i<n; i++){
-    int nByte;
-    if( z[i]<0x80 ) continue;
-    nByte = rtfUtf8(&z[i], n-i, &c);
-    if( nByte==0 ) return 0;
-    nHigh += nByte;
-    i += nByte-1;
-  }
-  if( nHigh==0 ) return 0;
-  for(i=0; i+4<n; i++){
-    if( z[i]=='\\' && memcmp(&z[i], "\\bin", 4)==0
-     && (z[i+4]<'a' || z[i+4]>'z') ){
-      return 0;
-    }
-  }
-
+  if ( nHigh == 0 ) return 0;
   /* Pass 2: Copy the input, replacing UTF-8 with escapes.  The longest
   ** escape, for a character that takes two code units when the reader
   ** skips many placeholders, is under 8 bytes of output per byte of
   ** input so long as \uc is small.  Larger values of \uc are not
   ** believed to exist; a file that uses one does not qualify. */
-  zOut = malloc( (size_t)(n + nHigh*8 + 1) );
-  if( zOut==0 ) return 0;
+  zOut = malloc((size_t)(n + nHigh * 8 + 1));
+  if ( zOut == 0 ) return 0;
   aSkip[0] = 1;
-  for(i=0; i<n; i++){
-    if( z[i]=='{' ){
-      if( iDepth+1>=RTF_MX_DEPTH ) goto no_repair;
-      aSkip[iDepth+1] = aSkip[iDepth];
+  for ( i = 0; i < n; i++ ) {
+    if ( z[i] == '{' ) {
+      if ( iDepth + 1 >= RTF_MX_DEPTH ) goto no_repair;
+      aSkip[iDepth + 1] = aSkip[iDepth];
       iDepth++;
       zOut[j++] = '{';
-    }else if( z[i]=='}' ){
-      if( iDepth>0 ) iDepth--;
+    } else if ( z[i] == '}' ) {
+      if ( iDepth > 0 ) iDepth--;
       zOut[j++] = '}';
-    }else if( z[i]=='\\' && i+1<n ){
-      i64 iStart = i;             /* Start of the control word */
-      i++;
-      if( (z[i]>='a' && z[i]<='z') || (z[i]>='A' && z[i]<='Z') ){
-        i64 iParam;               /* Start of the numeric parameter */
-        while( i<n && ((z[i]>='a' && z[i]<='z') || (z[i]>='A' && z[i]<='Z')) ){
-          i++;
-        }
-        iParam = i;
-        if( i<n && z[i]=='-' ) i++;
-        while( i<n && z[i]>='0' && z[i]<='9' ) i++;
-        if( iParam-iStart==3 && memcmp(&z[iStart], "\\uc", 3)==0
-         && i>iParam ){
-          int nSkip = atoi((const char*)&z[iParam]);
-          if( nSkip<0 || nSkip>4 ) goto no_repair;
-          aSkip[iDepth] = nSkip;
-        }
-        if( i<n && z[i]==' ' ) i++;
-      }else{
-        /* A control symbol.  \'hh is followed by two more bytes. */
-        if( z[i]=='\'' ) i += 2;
-        i++;
-        if( i>n ) i = n;
-      }
-      memcpy(&zOut[j], &z[iStart], (size_t)(i-iStart));
-      j += i-iStart;
-      i--;
-    }else if( z[i]<0x80 ){
+    } else if ( z[i] == '\\' && i + 1 < n ) {
+      i64 length = controlLength(z + i, n - i, &aSkip[iDepth]);
+      if ( length == 0 ) goto no_repair;
+      memcpy(zOut + j, z + i, (size_t)length);
+      j += length;
+      i += length - 1;
+    } else if ( z[i] < 0x80 ) {
       zOut[j++] = (char)z[i];
-    }else{
-      int nByte = rtfUtf8(&z[i], n-i, &c);
-      if( nByte==0 ) goto no_repair;
-      if( c>=0x10000 ){
-        c -= 0x10000;
-        j += rtfEscape(&zOut[j], 0xd800 + (c>>10), aSkip[iDepth]);
-        j += rtfEscape(&zOut[j], 0xdc00 + (c&0x3ff), aSkip[iDepth]);
-      }else{
-        j += rtfEscape(&zOut[j], c, aSkip[iDepth]);
-      }
-      i += nByte-1;
+    } else {
+      int nByte = rtfUtf8(&z[i], n - i, &c);
+      if ( nByte == 0 ) goto no_repair;
+      j += escapeCharacter(zOut + j, c, aSkip[iDepth]);
+      i += nByte - 1;
     }
   }
   zOut[j] = 0;

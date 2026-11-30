@@ -31,25 +31,25 @@
 /*
 ** Geometry of the icon, in units of the 1024-unit canvas.
 */
-#define ICON_CANVAS   1024.0      /* Size of the canvas */
-#define ICON_INSET    100.0       /* From the canvas to the paper */
-#define ICON_RADIUS   185.0       /* Corner radius of the paper */
-#define LINE_LEFT     262.0       /* Left end of every line of text */
-#define LINE_WIDTH    500.0       /* Length of the longest line */
-#define LINE_HEIGHT   50.0        /* Thickness of a line */
-#define LINE_PITCH    112.0       /* From one line to the next */
-#define LINE_TOP      680.0       /* Center of the topmost line */
+#define ICON_CANVAS 1024.0      /* Size of the canvas */
+#define ICON_INSET  100.0       /* From the canvas to the paper */
+#define ICON_RADIUS 185.0       /* Corner radius of the paper */
+#define LINE_LEFT   262.0       /* Left end of every line of text */
+#define LINE_WIDTH  500.0       /* Length of the longest line */
+#define LINE_HEIGHT 50.0        /* Thickness of a line */
+#define LINE_PITCH  112.0       /* From one line to the next */
+#define LINE_TOP    680.0       /* Center of the topmost line */
 
 /*
 ** The length of each line of text, as a fraction of LINE_WIDTH.
 */
-static const double aLength[] = { 1.00, 0.66, 0.84, 0.40 };
-#define NLINE ((int)(sizeof(aLength)/sizeof(aLength[0])))
+static const double aLength[] = {1.00, 0.66, 0.84, 0.40};
+#define NLINE ((int)(sizeof(aLength) / sizeof(aLength[0])))
 
 /*
 ** Add a rounded rectangle to the current path of c.
 */
-static void roundRect(CGContextRef c, CGRect r, double rRadius){
+static void roundRect(CGContextRef c, CGRect r, double rRadius) {
   CGPathRef pPath = CGPathCreateWithRoundedRect(r, rRadius, rRadius, 0);
   CGContextAddPath(c, pPath);
   CGPathRelease(pPath);
@@ -59,19 +59,18 @@ static void roundRect(CGContextRef c, CGRect r, double rRadius){
 ** Draw the icon into context c, which has been scaled so that the
 ** canvas is ICON_CANVAS units square.
 */
-static void drawIcon(CGContextRef c, CGColorSpaceRef pSpace){
+static void drawIcon(CGContextRef c, CGColorSpaceRef pSpace) {
   static const CGFloat aPaper[8] = {
-    1.000, 1.000, 1.000, 1.0,     /* Top of the paper */
-    0.905, 0.912, 0.930, 1.0      /* Bottom of the paper */
+      1.000, 1.000, 1.000, 1.0,     /* Top of the paper */
+      0.905, 0.912, 0.930, 1.0      /* Bottom of the paper */
   };
-  static const CGFloat aShadow[4] = { 0.0, 0.0, 0.0, 0.30 };
-  static const CGFloat aInk[4] = { 0.110, 0.118, 0.141, 1.0 };
-  static const CGFloat aPast[4] = { 0.710, 0.725, 0.765, 1.0 };
-  static const CGFloat aCaret[4] = { 0.039, 0.518, 1.000, 1.0 };
-  static const CGFloat aEdge[4] = { 1.0, 1.0, 1.0, 0.9 };
-  CGRect rPaper = CGRectMake(ICON_INSET, ICON_INSET,
-                             ICON_CANVAS - 2*ICON_INSET,
-                             ICON_CANVAS - 2*ICON_INSET);
+  static const CGFloat aShadow[4] = {0.0, 0.0, 0.0, 0.30};
+  static const CGFloat aInk[4] = {0.110, 0.118, 0.141, 1.0};
+  static const CGFloat aPast[4] = {0.710, 0.725, 0.765, 1.0};
+  static const CGFloat aCaret[4] = {0.039, 0.518, 1.000, 1.0};
+  static const CGFloat aEdge[4] = {1.0, 1.0, 1.0, 0.9};
+  CGRect rPaper = CGRectMake(ICON_INSET, ICON_INSET, ICON_CANVAS - 2 * ICON_INSET,
+                             ICON_CANVAS - 2 * ICON_INSET);
   CGColorRef pColor;              /* A color */
   CGGradientRef pGrad;            /* The shading of the paper */
   double x = 0.0;                 /* Right end of the last line */
@@ -93,9 +92,8 @@ static void drawIcon(CGContextRef c, CGColorSpaceRef pSpace){
   roundRect(c, rPaper, ICON_RADIUS);
   CGContextClip(c);
   pGrad = CGGradientCreateWithColorComponents(pSpace, aPaper, 0, 2);
-  CGContextDrawLinearGradient(c, pGrad,
-      CGPointMake(0.0, ICON_CANVAS - ICON_INSET),
-      CGPointMake(0.0, ICON_INSET), 0);
+  CGContextDrawLinearGradient(c, pGrad, CGPointMake(0.0, ICON_CANVAS - ICON_INSET),
+                              CGPointMake(0.0, ICON_INSET), 0);
   CGGradientRelease(pGrad);
 
   /* A bright rim just inside the top edge, where the light catches */
@@ -108,14 +106,14 @@ static void drawIcon(CGContextRef c, CGColorSpaceRef pSpace){
   CGContextRestoreGState(c);
 
   /* The lines of text */
-  for(i=0; i<NLINE; i++){
-    pColor = CGColorCreate(pSpace, i==NLINE-1 ? aInk : aPast);
+  for ( i = 0; i < NLINE; i++ ) {
+    pColor = CGColorCreate(pSpace, i == NLINE - 1 ? aInk : aPast);
     CGContextSetFillColorWithColor(c, pColor);
     CGColorRelease(pColor);
-    x = LINE_LEFT + LINE_WIDTH*aLength[i];
-    y = LINE_TOP - LINE_PITCH*i;
-    roundRect(c, CGRectMake(LINE_LEFT, y - LINE_HEIGHT/2.0,
-                            x - LINE_LEFT, LINE_HEIGHT), LINE_HEIGHT/2.0);
+    x = LINE_LEFT + LINE_WIDTH * aLength[i];
+    y = LINE_TOP - LINE_PITCH * i;
+    roundRect(c, CGRectMake(LINE_LEFT, y - LINE_HEIGHT / 2.0, x - LINE_LEFT, LINE_HEIGHT),
+              LINE_HEIGHT / 2.0);
     CGContextFillPath(c);
   }
 
@@ -131,7 +129,7 @@ static void drawIcon(CGContextRef c, CGColorSpaceRef pSpace){
 ** Draw the icon nPixel pixels square and write it to file zName in
 ** directory zDir.  Return 0 on success and 1 on failure.
 */
-static int writeIcon(const char *zDir, const char *zName, int nPixel){
+static int writeIcon(const char *zDir, const char *zName, int nPixel) {
   char zPath[2048];               /* Name of the output file */
   CGColorSpaceRef pSpace;         /* sRGB */
   CGContextRef c;                 /* The bitmap being drawn */
@@ -145,22 +143,22 @@ static int writeIcon(const char *zDir, const char *zName, int nPixel){
   pSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
   c = CGBitmapContextCreate(0, nPixel, nPixel, 8, 0, pSpace,
                             kCGImageAlphaPremultipliedLast);
-  if( c==0 ){
+  if ( c == 0 ) {
     CGColorSpaceRelease(pSpace);
     return 1;
   }
-  CGContextScaleCTM(c, nPixel/ICON_CANVAS, nPixel/ICON_CANVAS);
+  CGContextScaleCTM(c, nPixel / ICON_CANVAS, nPixel / ICON_CANVAS);
   drawIcon(c, pSpace);
   pImage = CGBitmapContextCreateImage(c);
   pPath = CFStringCreateWithCString(0, zPath, kCFStringEncodingUTF8);
   pUrl = CFURLCreateWithFileSystemPath(0, pPath, kCFURLPOSIXPathStyle, 0);
   pDest = CGImageDestinationCreateWithURL(pUrl, CFSTR("public.png"), 1, 0);
-  if( pDest ){
+  if ( pDest ) {
     CGImageDestinationAddImage(pDest, pImage, 0);
-    if( CGImageDestinationFinalize(pDest) ) rc = 0;
+    if ( CGImageDestinationFinalize(pDest) ) rc = 0;
     CFRelease(pDest);
   }
-  if( rc ) fprintf(stderr, "cannot write %s\n", zPath);
+  if ( rc ) fprintf(stderr, "cannot write %s\n", zPath);
   CFRelease(pUrl);
   CFRelease(pPath);
   CGImageRelease(pImage);
@@ -169,30 +167,25 @@ static int writeIcon(const char *zDir, const char *zName, int nPixel){
   return rc;
 }
 
-int main(int argc, char **argv){
+int main(int argc, char **argv) {
   static const struct {
     const char *zName;            /* Name of the file */
     int nPixel;                   /* Size in pixels */
   } aIcon[] = {
-    { "icon_16x16.png",        16 },
-    { "icon_16x16@2x.png",     32 },
-    { "icon_32x32.png",        32 },
-    { "icon_32x32@2x.png",     64 },
-    { "icon_128x128.png",     128 },
-    { "icon_128x128@2x.png",  256 },
-    { "icon_256x256.png",     256 },
-    { "icon_256x256@2x.png",  512 },
-    { "icon_512x512.png",     512 },
-    { "icon_512x512@2x.png", 1024 },
+      {"icon_16x16.png", 16},    {"icon_16x16@2x.png", 32},
+      {"icon_32x32.png", 32},    {"icon_32x32@2x.png", 64},
+      {"icon_128x128.png", 128}, {"icon_128x128@2x.png", 256},
+      {"icon_256x256.png", 256}, {"icon_256x256@2x.png", 512},
+      {"icon_512x512.png", 512}, {"icon_512x512@2x.png", 1024},
   };
   int i;                          /* Loop counter */
   int rc = 0;                     /* Exit code */
 
-  if( argc!=2 ){
+  if ( argc != 2 ) {
     fprintf(stderr, "Usage: %s DIRECTORY\n", argv[0]);
     return 1;
   }
-  for(i=0; i<(int)(sizeof(aIcon)/sizeof(aIcon[0])); i++){
+  for ( i = 0; i < (int)(sizeof(aIcon) / sizeof(aIcon[0])); i++ ) {
     rc |= writeIcon(argv[1], aIcon[i].zName, aIcon[i].nPixel);
   }
   return rc;

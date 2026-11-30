@@ -1,0 +1,21 @@
+included:
+  - ios
+
+disabled_rules:
+  # swift-format owns wrapping and brace placement.
+  - closure_parameter_position
+  - line_length
+  - opening_brace
+  # make lint checks file length for all languages so its 400-line warning stays advisory.
+  - file_length
+
+opt_in_rules:
+  - empty_count
+  - force_unwrapping
+  - overridden_super_call
+
+# 'make lint' uses --strict, so crossing any warning limit fails the check.
+cyclomatic_complexity: 10
+function_body_length: 50
+type_body_length: 250
+function_parameter_count: 5
