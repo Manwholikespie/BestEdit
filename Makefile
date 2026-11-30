@@ -11,6 +11,8 @@
 #     make install  Copy the application into /Applications
 #     make clean    Delete everything that was built
 #
+.SILENT:
+
 CC      = cc
 CFLAGS  = -std=c99 -O2 -Wall -Wextra -Isrc
 LIBS    = -framework Cocoa -lsqlite3 -lobjc
@@ -128,10 +130,11 @@ check:
 	$(MAKE) format
 	$(MAKE) lint
 	$(MAKE) typecheck
+	echo "Checks passed."
 
 C_SOURCES = $(wildcard src/*.c test/*.c tools/*.c)
 C_FILES = find src test tools \( -name '*.c' -o -name '*.h' \)
-RUFF = uvx --from ruff==0.17.1 ruff
+RUFF = uvx --from ruff==0.17.1 ruff --quiet
 
 # Finish lint rewrites before formatting the resulting code.
 format:
@@ -142,25 +145,27 @@ format:
 	$(RUFF) format test tools
 
 lint:
+	find src test tools ios -type f \( -name '*.c' -o -name '*.h' -o -name '*.py' -o -name '*.swift' \) \
+	    -exec python3 tools/check_file_length.py {} +
 	$(C_FILES) -exec clang-format --dry-run --Werror {} +
 	$(RUFF) format --check test tools
 	$(RUFF) check test tools
 	swiftlint lint --strict --quiet --no-cache
 	xcrun swift-format lint --strict --recursive ios
 	uvx --from lizard==1.26.1 lizard -l cpp -l python -C 15 -T nloc=60 -w src test tools
-	find src test tools ios \( -name '*.c' -o -name '*.h' -o -name '*.py' -o -name '*.swift' \) \
-	    -exec awk 'FNR == 401 {print FILENAME ":401: warning: file exceeds 400 lines"} \
-	               FNR == 1001 {print FILENAME ":1001: error: file exceeds 1000 lines"; failed=1} \
-	               END {exit failed}' {} +
 	xcrun clang --analyze -Xanalyzer -analyzer-werror -Xanalyzer -analyzer-output=text \
 	    $(CFLAGS) -DBE_TEST $(C_SOURCES)
 
+typecheck: SHELL := /bin/bash
 typecheck:
 	$(CC) $(CFLAGS) -Werror -fsyntax-only $(CORE) $(MAC)
 	$(CC) $(CFLAGS) -Werror -DBE_TEST -fsyntax-only $(C_SOURCES)
-	uvx --from ty==0.0.114 ty check test tools
-	xcodebuild -quiet -project ios/BestEdit.xcodeproj -scheme BestEdit \
+	set -o pipefail; uvx --from ty==0.0.114 ty check --output-format concise test tools \
+	    | sed '/^All checks passed!$$/d'
+	# Xcode logs missing OS metadata for the generic simulator even on successful builds.
+	set -o pipefail; xcodebuild -quiet -project ios/BestEdit.xcodeproj -scheme BestEdit \
 	    -destination 'generic/platform=iOS Simulator' -derivedDataPath "$(BUILD)/check/ios" \
-	    CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES GCC_TREAT_WARNINGS_AS_ERRORS=YES build-for-testing
+	    CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES GCC_TREAT_WARNINGS_AS_ERRORS=YES build-for-testing \
+	    2>&1 | sed '/\[MT\] IDESchemeActionsInvocationRecord: Device <DVTiOSDeviceSimulatorPlaceholder: .*is missing operatingSystemVersion, operatingSystemVersionWithBuildNumber\.$$/d'
 
 .PHONY: all check format lint typecheck test uitest rtftest run install clean

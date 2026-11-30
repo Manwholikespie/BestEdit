@@ -42,6 +42,7 @@ static struct TimerGlobal {
   CFAbsoluteTime tActive;         /* When the user last typed */
   double rSession;                /* Seconds accumulated this session */
   double rPending;                /* Seconds not yet in the database */
+  void (*xElapsed)(double);       /* Optional per-document accounting */
   CFRunLoopTimerRef pTick;        /* Fires each second while running */
 } timer;
 
@@ -59,6 +60,7 @@ static void timerAccount(void) {
   if ( rElapsed < 0.0 || rElapsed > 5.0 ) return;
   timer.rSession += rElapsed;
   timer.rPending += rElapsed;
+  if ( timer.xElapsed ) timer.xElapsed(rElapsed);
 }
 
 /*
@@ -203,3 +205,6 @@ int beTimerIsRunning(void) { return timer.bRunning; }
 ** Return the number of whole seconds accumulated this session.
 */
 i64 beTimerSession(void) { return (i64)timer.rSession; }
+
+/* Observe the same intervals that are credited to writing statistics. */
+void beTimerSetElapsedObserver(void (*xElapsed)(double)) { timer.xElapsed = xElapsed; }

@@ -1,5 +1,6 @@
 #include "uieditor.h"
 #include "bestedit.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -99,6 +100,15 @@ static void checkRoundTrip(const char *zName, const char *zExpect, int nList) {
   uiCheck(pBack && msg1(BOOL, msg0(id, pBack, "string"), "isEqualToString:", id,
                         beStr(zExpect)),
           zWhat);
+  /* The Cocoa fixture also has its own 28-point tab stops. */
+  if ( strcmp(zName, "cocoalist.rtf") == 0 ) {
+    id firstStyle =
+        msg3(id, pBack, "attribute:atIndex:effectiveRange:", id,
+             NSParagraphStyleAttributeName, unsigned long, 0, NSRange *, (NSRange *)0);
+    id firstTab = msg0(id, msg0(id, firstStyle, "tabStops"), "firstObject");
+    uiCheck(msg0(double, firstTab, "location") == 28.0,
+            "document tab stops survive reopening");
+  }
   r.location = strchr(zExpect, '\n') - zExpect + 1;
   r.length = 0;
   pStyle = msg3(id, pBack, "attribute:atIndex:effectiveRange:", id,
@@ -110,6 +120,24 @@ static void checkRoundTrip(const char *zName, const char *zExpect, int nList) {
   msg0(void, pDoc1, "close");
   msg0(void, pDoc1, "release");
   msg0(void, pDoc2, "release");
+}
+
+/* Inspect the paragraph that actually received the first keystroke. */
+static void checkDefaultRuler(void) {
+  id text = beTestDocText(pDoc);
+  id style =
+      msg3(id, msg0(id, text, "textStorage"), "attribute:atIndex:effectiveRange:", id,
+           NSParagraphStyleAttributeName, unsigned long, 0, NSRange *, (NSRange *)0);
+  id tabs = msg0(id, style, "tabStops");
+  id units = msg1(id, msg0(id, cls("NSUserDefaults"), "standardUserDefaults"),
+                  "stringForKey:", id, S("AppleMeasurementUnits"));
+  double step = msg1(BOOL, units, "isEqual:", id, S("Centimeters")) ? 72.0 / 2.54 : 36.0;
+  uiCheck(msg0(unsigned long, tabs, "count") == 12, "twelve ruler markers");
+  uiCheck(fabs(msg0(double, msg0(id, tabs, "firstObject"), "location") - step) < 0.01 &&
+              fabs(msg0(double, msg0(id, tabs, "lastObject"), "location") - 12 * step) <
+                  0.01,
+          "TextEdit tab spacing");
+  uiCheck(msg0(NSSize, text, "textContainerInset").width == 0, "TextEdit ruler origin");
 }
 
 void uiTestInitialEdits(void) {
@@ -126,6 +154,7 @@ void uiTestInitialEdits(void) {
 
   /* Typing updates the count, the statistics, and starts the timer */
   typeText(pDoc, "The quick brown fox jumps over the lazy dog. ", -1, 0);
+  checkDefaultRuler();
   checkLabel(beTestDocCount(pDoc), "9 words    45 characters", "count after typing");
   uiCheck(weekWords() == nBaseWord + 9, "nine words recorded");
   uiCheck(beTimerIsRunning(), "typing starts the timer");

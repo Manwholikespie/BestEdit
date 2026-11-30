@@ -136,7 +136,10 @@ BOOL docRead(id self, SEL NotUsed, id pData, id zType, id *ppErr) {
   if ( msg0(unsigned long, pData, "length") == 0 ) {
     pAttr = beNew("NSAttributedString");
   } else if ( p->bRich ) {
-    id pOpt = beDict(NSDocumentTypeDocumentAttribute, NSRTFTextDocumentType, 0, 0);
+    /* docFixLists examines the literal marker and tabs at the start of each
+    ** item. Newer AppKit readers otherwise omit these from the string. */
+    id pOpt = beDict(NSDocumentTypeDocumentAttribute, NSRTFTextDocumentType,
+                     S("TextKit1ListMarkerFormat"), (id)kCFBooleanTrue);
     i64 nFixed = 0;               /* Size of the repaired RTF */
     char *zFixed;                 /* The RTF with raw UTF-8 escaped */
     zFixed = beRtfRepair(msg0(const char *, pData, "bytes"),

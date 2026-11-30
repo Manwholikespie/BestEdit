@@ -4,6 +4,31 @@ import XCTest
 @testable import BestEdit
 
 final class DocumentTests: XCTestCase {
+    @MainActor
+    func testCaretTracksTypedGlyphsAcrossResize() throws {
+        let pane = EditorPane()
+        let view = pane.textView
+        view.allowsEditingTextAttributes = true
+        view.font = try XCTUnwrap(UIFont(name: "Helvetica", size: 17))
+        view.textContainerInset = UIEdgeInsets(top: 20, left: 15, bottom: 20, right: 15)
+        let line = "This is a test"
+        view.insertText(line)
+        for width in [360, 760] {
+            pane.frame = CGRect(x: 0, y: 0, width: width, height: 280)
+            pane.layoutIfNeeded()
+            view.layoutIfNeeded()
+            let start = view.caretRect(for: view.beginningOfDocument)
+            let end = view.caretRect(for: view.endOfDocument)
+            let glyphWidth = view.attributedText.size().width
+            XCTAssertEqual(end.minX - start.minX, glyphWidth, accuracy: 1)
+            XCTAssertEqual(end.minY, start.minY, accuracy: 1)
+            XCTAssertEqual(end.height, try XCTUnwrap(view.font).lineHeight, accuracy: 2)
+            let hit = try XCTUnwrap(
+                view.closestPosition(to: CGPoint(x: start.minX + glyphWidth, y: end.midY)))
+            XCTAssertEqual(view.offset(from: view.beginningOfDocument, to: hit), line.utf16.count)
+        }
+    }
+
     func testListEditsSurviveRepeatedSaves() throws {
         for (name, item) in [("wordlist", "First"), ("cocoalist", "Apples")] {
             let file = try XCTUnwrap(

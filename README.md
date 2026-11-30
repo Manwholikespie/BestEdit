@@ -27,11 +27,3 @@ Statistics are in `~/Library/Application Support/BestEdit/stats.db`, set
 
 Open [ios/BestEdit.xcodeproj](ios/BestEdit.xcodeproj) in Xcode, select the
 BestEdit scheme, and run on an iPhone or iPad with iOS/iPadOS 26 or later.
-For a personal device, select your development team under Signing & Capabilities.
-Build with Xcode 27.1 or later for the full iPhone Duo layout and fold simulator.
-
-Create an RTF or plain-text draft in BestEdit, or use Open from Files to edit
-an existing document. Local drafts also appear in the BestEdit folder in Files.
-Changes save in place. The status bar shows the word count and writing timer.
-Tap the timer to pause it or change its automatic setting. Writing statistics
-are stored on each device.

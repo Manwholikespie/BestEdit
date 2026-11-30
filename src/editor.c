@@ -120,6 +120,29 @@ static id edDefaultFont(Editor *p) {
 }
 
 /*
+** TextEdit starts a rich document with twelve ruler markers, spaced one
+** centimeter or half an inch apart according to the user's ruler units.
+*/
+static id edRichParagraphStyle(void) {
+  id pDefaults = msg0(id, cls("NSUserDefaults"), "standardUserDefaults");
+  id zUnits = msg1(id, pDefaults, "stringForKey:", id, S("AppleMeasurementUnits"));
+  double step = msg1(BOOL, zUnits, "isEqual:", id, S("Centimeters")) ? 72.0 / 2.54 : 36.0;
+  long dir = msg1(long, cls("NSParagraphStyle"),
+                  "defaultWritingDirectionForLanguage:", id, (id)0);
+  long align = dir == 1 ? NSTextAlignmentRight : NSTextAlignmentLeft;
+  id pStyle = beNew("NSMutableParagraphStyle");
+  msg1(void, pStyle, "setTabStops:", id, msg0(id, cls("NSArray"), "array"));
+  for ( int i = 1; i <= 12; i++ ) {
+    id pTab = msg0(id, cls("NSTextTab"), "alloc");
+    pTab = msg3(id, pTab, "initWithTextAlignment:location:options:", long, align, double,
+                step *i, id, msg0(id, cls("NSDictionary"), "dictionary"));
+    msg1(void, pStyle, "addTabStop:", id, pTab);
+    msg0(void, pTab, "release");
+  }
+  return msg0(id, pStyle, "autorelease");
+}
+
+/*
 ** Display the text that was read from the file, if any, and bring the
 ** word count up to date.
 **
@@ -141,6 +164,13 @@ void edInstall(Editor *p) {
   r.location = 0;
   r.length = 0;
   msg1(void, p->pText, "setSelectedRange:", NSRange, r);
+  if ( p->bRich && msg0(unsigned long, pStore, "length") == 0 ) {
+    id pAttr = msg0(id, msg0(id, p->pText, "typingAttributes"), "mutableCopy");
+    msg2(void, pAttr, "setObject:forKey:", id,
+         msg0(id, p->pText, "defaultParagraphStyle"), id, NSParagraphStyleAttributeName);
+    msg1(void, p->pText, "setTypingAttributes:", id, pAttr);
+    msg0(void, pAttr, "release");
+  }
   p->bLoading = 0;
   edRecount(p);
   edShowCount(p, 1);
@@ -154,7 +184,7 @@ static void edConfigure(Editor *p) {
   id pT = p->pText;               /* The text view */
   id pSpell = cls("NSSpellChecker");
   BOOL bRich = p->bRich != 0;
-  NSSize inset;                   /* Margin around the text */
+  if ( bRich ) msg1(void, pT, "setDefaultParagraphStyle:", id, edRichParagraphStyle());
 
   msg1(void, pT, "setRichText:", BOOL, bRich);
   msg1(void, pT, "setImportsGraphics:", BOOL, NO);
@@ -175,9 +205,8 @@ static void edConfigure(Editor *p) {
        bRich &&msg0(BOOL, pSpell, "isAutomaticQuoteSubstitutionEnabled"));
   msg1(void, pT, "setAutomaticDashSubstitutionEnabled:", BOOL,
        bRich &&msg0(BOOL, pSpell, "isAutomaticDashSubstitutionEnabled"));
-  inset.width = 8.0;
-  inset.height = 10.0;
-  msg1(void, pT, "setTextContainerInset:", NSSize, inset);
+  /* The native line fragment padding is also the rich-text ruler's origin. */
+  if ( !bRich ) msg1(void, pT, "setTextContainerInset:", NSSize, CGSizeMake(8.0, 10.0));
 }
 
 /*

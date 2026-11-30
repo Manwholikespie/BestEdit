@@ -138,6 +138,7 @@ void beStatsSetClock(time_t (*)(void));
 /*
 ** timer.c
 */
+void beTimerSetElapsedObserver(void (*)(double));
 void beTimerInit(void);
 void beTimerShutdown(void);
 void beTimerToggle(void);

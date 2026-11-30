@@ -11,6 +11,7 @@ final class DraftFile: UIDocument, ObservableObject {
         willSet { objectWillChange.send() }
     }
     private let accessURL: URL?
+    lazy var timeKey = DraftTime.key(for: fileURL)
 
     init(url: URL, type: UTType) throws {
         draft = try WritingDocument(type: type)
@@ -39,7 +40,7 @@ final class DraftFile: UIDocument, ObservableObject {
 
 struct DraftLibrary: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var files: [URL] = []
+    @State private var files: [DraftItem] = []
     @State private var current: DraftFile?
     @State private var busy = false
     @State private var importing = false
@@ -53,23 +54,11 @@ struct DraftLibrary: View {
     var body: some View {
         NavigationStack {
             if let current {
-                OpenDraft(file: current)
-                    .navigationTitle(current.fileURL.deletingPathExtension().lastPathComponent)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("Documents", systemImage: "chevron.backward") {
-                                Task { await close() }
-                            }
-                        }
-                    }
+                OpenDraft(file: current, close: { Task { await close() } })
+                    .id(ObjectIdentifier(current))
             } else {
-                List(files, id: \.self) { url in
-                    Button {
-                        Task { await open(url) }
-                    } label: {
-                        Label(url.lastPathComponent, systemImage: "doc.text")
-                    }
+                DraftGrid(files: files) { url in
+                    Task { await open(url) }
                 }
                 .overlay {
                     if files.isEmpty {
@@ -134,19 +123,10 @@ struct DraftLibrary: View {
         do {
             files = try FileManager.default.contentsOfDirectory(
                 at: directory,
-                includingPropertiesForKeys: [.isRegularFileKey, .contentTypeKey],
+                includingPropertiesForKeys: Array(DraftItem.resourceKeys),
                 options: [.skipsHiddenFiles]
-            ).filter {
-                guard
-                    let values = try? $0.resourceValues(forKeys: [
-                        .isRegularFileKey, .contentTypeKey
-                    ]),
-                    let type = values.contentType
-                else { return false }
-                return values.isRegularFile == true
-                    && (type.conforms(to: .rtf) || type.conforms(to: .plainText))
-            }.sorted {
-                $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent)
+            ).compactMap(DraftItem.init(url:)).sorted {
+                $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent)
                     == .orderedAscending
             }
         } catch { message = error.localizedDescription }
@@ -199,9 +179,12 @@ struct DraftLibrary: View {
             }
             let next = try DraftFile(url: url, type: type.conforms(to: .rtf) ? .rtf : .plainText)
             guard await next.open() else { throw CocoaError(.fileReadUnknown) }
-            if let current, !(await current.close()) {
-                await next.close()
-                throw CocoaError(.fileWriteUnknown)
+            if let current {
+                guard await current.close() else {
+                    await next.close()
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                WritingSession.shared.finish(current)
             }
             current = next
         } catch { message = error.localizedDescription }
@@ -212,6 +195,7 @@ struct DraftLibrary: View {
         busy = true
         defer { busy = false }
         if await current.close() {
+            WritingSession.shared.finish(current)
             self.current = nil
         } else {
             message = "The document couldn’t be saved. Your draft is still open."
@@ -220,15 +204,17 @@ struct DraftLibrary: View {
 }
 
 private struct OpenDraft: View {
-    @ObservedObject var file: DraftFile
+    let file: DraftFile
+    let close: () -> Void
     @State private var state = UIDocument.State.normal
 
     var body: some View {
         EditorView(
-            document: Binding(get: { file.draft }, set: file.edit),
-            editable: !state.contains(.editingDisabled) && !state.contains(.inConflict)
+            file: file,
+            editable: !state.contains(.editingDisabled) && !state.contains(.inConflict),
+            close: close
         )
-        .id(ObjectIdentifier(file))
+        .onDisappear { WritingSession.shared.finish(file) }
         .onAppear { state = file.documentState }
         .onReceive(
             NotificationCenter.default.publisher(

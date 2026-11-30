@@ -19,6 +19,8 @@
 		BEA734DFBA65AB51F0FDD6E2 /* stats.c in Sources */ = {isa = PBXBuildFile; fileRef = ADBF669826362C7456374154 /* stats.c */; };
 		C270958A9E10B6C70F3D9F14 /* wordcount.c in Sources */ = {isa = PBXBuildFile; fileRef = B1ACA945C937614DAF74DD24 /* wordcount.c */; };
 		CB09E2531A153BBADBA3F937 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DB6BA57C716036E73E700E8 /* EditorView.swift */; };
+		45E5E145366E447495E0BD3D /* FormattingBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17B6992872AB40CB8321EB66 /* FormattingBar.swift */; };
+		451760024E8F480BACB1D34B /* DraftGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00002ADFB5BF4CB398643EE0 /* DraftGrid.swift */; };
 		D55F9BEC24D08C04746B7AE8 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED23BB228C3061DED4A0958B /* Foundation.framework */; };
 		DE08722A5A5D8B2E252D87D9 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED23BB228C3061DED4A0958B /* Foundation.framework */; };
 		E5457014A7A38DD00F22B2CC /* timer.c in Sources */ = {isa = PBXBuildFile; fileRef = 97ADE5CA3FE5033DCF8F1813 /* timer.c */; };
@@ -48,6 +50,8 @@
 /* Begin PBXFileReference section */
 		0ABEEB0404BB4EA8D4F1D2CB /* util.c */ = {isa = PBXFileReference; includeInIndex = 1; path = util.c; sourceTree = "<group>"; };
 		0DB6BA57C716036E73E700E8 /* EditorView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
+		17B6992872AB40CB8321EB66 /* FormattingBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FormattingBar.swift; sourceTree = "<group>"; };
+		00002ADFB5BF4CB398643EE0 /* DraftGrid.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DraftGrid.swift; sourceTree = "<group>"; };
 		1969A622103058C3323F55E4 /* rtfrepair.c */ = {isa = PBXFileReference; includeInIndex = 1; path = rtfrepair.c; sourceTree = "<group>"; };
 		2AA2D2DF2D2A8797729560D2 /* bestedit.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = bestedit.h; sourceTree = "<group>"; };
 		2E73CA8F89F4EC3604FF4FCB /* WritingTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WritingTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -111,6 +115,8 @@
 			children = (
 				CAABD0FDB085DD779A0732D2 /* BestEditApp.swift */,
 				0DB6BA57C716036E73E700E8 /* EditorView.swift */,
+				17B6992872AB40CB8321EB66 /* FormattingBar.swift */,
+				00002ADFB5BF4CB398643EE0 /* DraftGrid.swift */,
 				3407287896D6BFA4E9325350 /* StatisticsView.swift */,
 				8C67814779E44DB1097DE10F /* WritingDocument.swift */,
 				951D8FB7905DAE6304753D28 /* WritingSession.swift */,
@@ -316,6 +322,8 @@
 			files = (
 				1B2BC8C083300A05D56410EB /* BestEditApp.swift in Sources */,
 				CB09E2531A153BBADBA3F937 /* EditorView.swift in Sources */,
+				45E5E145366E447495E0BD3D /* FormattingBar.swift in Sources */,
+				451760024E8F480BACB1D34B /* DraftGrid.swift in Sources */,
 				65B19C0FD0E2F7D46C610DD3 /* StatisticsView.swift in Sources */,
 				FC7A6E7740D995B8C6C065AC /* WritingDocument.swift in Sources */,
 				05A5DCD95B2F2463A779164D /* WritingSession.swift in Sources */,
